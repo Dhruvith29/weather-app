@@ -29,7 +29,6 @@ const SearchBar = ({ onSearch }) => {
                 setSuggestions(results);
                 setShowSuggestions(true);
             } catch (error) {
-                // Fail silently or log
                 console.error("Autosuggest error:", error);
             }
         };
@@ -41,16 +40,27 @@ const SearchBar = ({ onSearch }) => {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (query.trim()) {
-            onSearch(query);
+            // Default to search by text if manually submitted, 
+            // but ideally user selects from dropdown for lat/lon precision.
+            // We'll pass the string to onSearch which can try to resolve it or just pass it to API (if API supported q=Name)
+            // OWM Weather endpoint supports q=Name, but better to use lat/lon.
+            // For now, let's just pass the query string and let App.jsx handle it (likely via a fresh search)
+            // OR better: auto-select first suggestion if available.
+            if (suggestions.length > 0) {
+                handleSelect(suggestions[0]);
+            } else {
+                // Fallback for simple query if no suggestions
+                // but our service expects lat/lon for getWeather. 
+                // We'll assume App.jsx can handle a string query by doing a search first.
+                onSearch(query);
+            }
             setShowSuggestions(false);
         }
     };
 
     const handleSelect = (location) => {
-        // location.url usually contains the unique slug/path, or we can use name
-        const searchQuery = location.url || location.name;
-        setQuery(location.name); // Updates input to show name
-        onSearch(searchQuery);
+        setQuery(`${location.name}, ${location.country}`);
+        onSearch(location); // Pass the entire location object (with lat/lon)
         setShowSuggestions(false);
     };
 
@@ -109,9 +119,9 @@ const SearchBar = ({ onSearch }) => {
                     boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5)',
                     background: 'rgba(30, 41, 59, 0.95)' // Slightly more opaque for readability
                 }}>
-                    {suggestions.map((item) => (
+                    {suggestions.map((item, index) => (
                         <li
-                            key={item.id}
+                            key={`${item.lat}-${item.lon}-${index}`}
                             onClick={() => handleSelect(item)}
                             style={{
                                 padding: '1rem 1.5rem',
@@ -129,7 +139,7 @@ const SearchBar = ({ onSearch }) => {
                             <div>
                                 <span style={{ display: 'block', color: 'var(--text-primary)' }}>{item.name}</span>
                                 <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                                    {item.region ? `${item.region}, ` : ''}{item.country}
+                                    {item.state ? `${item.state}, ` : ''}{item.country}
                                 </span>
                             </div>
                         </li>

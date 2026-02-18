@@ -4,15 +4,16 @@ import { WEATHER_API_BASE_URL, WEATHER_API_KEY } from '../api/weatherParams';
 const apiClient = axios.create({
     baseURL: WEATHER_API_BASE_URL,
     params: {
-        key: WEATHER_API_KEY,
+        appid: WEATHER_API_KEY,
+        units: 'metric', // Use metric by default
     },
 });
 
 export const weatherService = {
-    getCurrentWeather: async (location) => {
+    getCurrentWeather: async (lat, lon) => {
         try {
-            const response = await apiClient.get('/current.json', {
-                params: { q: location },
+            const response = await apiClient.get('/data/2.5/weather', {
+                params: { lat, lon },
             });
             return response.data;
         } catch (error) {
@@ -21,51 +22,28 @@ export const weatherService = {
         }
     },
 
-    getHistoricalWeather: async (location, date) => {
+    getForecast: async (lat, lon) => {
         try {
-            const response = await apiClient.get('/history.json', {
-                params: { q: location, dt: date },
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error fetching historical weather:', error);
-            throw error;
-        }
-    },
-
-    getMarineWeather: async (location) => {
-        try {
-            const response = await apiClient.get('/marine.json', {
-                params: { q: location },
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error fetching marine weather:', error);
-            throw error;
-        }
-    },
-
-    searchLocations: async (query) => {
-        try {
-            const response = await apiClient.get('/search.json', {
-                params: { q: query },
-            });
-            return response.data;
-        } catch (error) {
-            console.error('Error searching locations:', error);
-            throw error;
-        }
-    },
-
-    getForecast: async (location, days = 3) => {
-        try {
-            const response = await apiClient.get('/forecast.json', {
-                params: { q: location, days },
+            const response = await apiClient.get('/data/2.5/forecast', {
+                params: { lat, lon },
             });
             return response.data;
         } catch (error) {
             console.error('Error fetching forecast:', error);
             throw error;
         }
-    }
+    },
+
+    // Using Direct Geocoding API
+    searchLocations: async (query) => {
+        try {
+            const response = await apiClient.get('/geo/1.0/direct', {
+                params: { q: query, limit: 5 },
+            });
+            return response.data; // Returns array of locations
+        } catch (error) {
+            console.error('Error searching locations:', error);
+            throw error;
+        }
+    },
 };

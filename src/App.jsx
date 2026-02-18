@@ -2,60 +2,65 @@ import { useState, useEffect } from 'react';
 import './App.css';
 import SearchBar from './components/SearchBar';
 import CurrentWeather from './components/CurrentWeather';
-import MarineWeather from './components/MarineWeather';
-import HistoryChart from './components/HistoryChart';
+import Forecast from './components/Forecast';
+import WeatherDetails from './components/WeatherDetails';
+import MultiOptionToolbar from './components/MultiOptionToolbar';
 import { weatherService } from './services/weatherService';
-import { format, subDays } from 'date-fns';
 
 function App() {
   const [data, setData] = useState({
     current: null,
-    marine: null,
-    history: [],
+    forecast: null,
   });
+  const [activeTab, setActiveTab] = useState('current');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchWeatherData = async (location) => {
+  const fetchWeatherData = async (searchParams) => {
     setLoading(true);
     setError(null);
     try {
-      // Fetch current weather
-      const currentData = await weatherService.getCurrentWeather(location);
+      let lat, lon;
 
-      // Fetch marine weather (using forecast days=1 as marine data is often included or separate endpoint)
-      // Note: Marine API might need lat/lon or specific query. Using same location for now.
-      const marineData = await weatherService.getMarineWeather(location);
-
-      // Fetch history for last 7 days
-      const historyPromises = [];
-      for (let i = 1; i <= 7; i++) {
-        const date = format(subDays(new Date(), i), 'yyyy-MM-dd');
-        historyPromises.push(weatherService.getHistoricalWeather(location, date));
+      // Handle both string query (fallback) and object (from autocomplete)
+      if (typeof searchParams === 'string') {
+        // If it's a string, we might need to search first to get lat/lon
+        // But our service search returns an array.
+        // Let's try to get the first result from search
+        const results = await weatherService.searchLocations(searchParams);
+        if (results && results.length > 0) {
+          lat = results[0].lat;
+          lon = results[0].lon;
+        } else {
+          throw new Error('City not found');
+        }
+      } else {
+        lat = searchParams.lat;
+        lon = searchParams.lon;
       }
 
-      const historyResponses = await Promise.all(historyPromises);
-      const historyData = historyResponses.map(res => ({
-        date: res.forecast.forecastday[0].date,
-        avgTemp: res.forecast.forecastday[0].day.avgtemp_c,
-      })).reverse(); // Oldest first
+      // Parallel fetch for snappy feel
+      const [currentData, forecastData] = await Promise.all([
+        weatherService.getCurrentWeather(lat, lon),
+        weatherService.getForecast(lat, lon)
+      ]);
 
       setData({
         current: currentData,
-        marine: marineData,
-        history: historyData,
+        forecast: forecastData,
       });
     } catch (err) {
       console.error(err);
-      setError('Failed to fetch weather data. Please check the city name.');
+      setError('Failed to fetch weather data. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Initial fetch for a default city
+  // Initial fetch for a default city (London)
   useEffect(() => {
-    fetchWeatherData('London');
+    // London coordinates
+    fetchWeatherData({ lat: 51.5074, lon: -0.1278 });
   }, []);
 
   return (
@@ -83,9 +88,17 @@ function App() {
         </div>
       ) : (
         <>
-          {data.current && <CurrentWeather data={data.current} />}
-          {data.marine && <MarineWeather data={data.marine} />}
-          {data.history.length > 0 && <HistoryChart data={data.history} />}
+          {data.current && (
+            <>
+              <MultiOptionToolbar activeTab={activeTab} setActiveTab={setActiveTab} />
+
+              <div className="content-area">
+                {activeTab === 'current' && <CurrentWeather data={data.current} />}
+                {activeTab === 'forecast' && <Forecast data={data.forecast} />}
+                {activeTab === 'details' && <WeatherDetails data={data.current} />}
+              </div>
+            </>
+          )}
         </>
       )}
     </div>
